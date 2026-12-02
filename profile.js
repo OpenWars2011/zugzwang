@@ -30,7 +30,7 @@ async function claim(coll, key) {
   if (!l.acquired) return false;
   const s = await ref.get();
   if (s.exists && s.data().uid && s.data().uid !== me()) return false;
-  await ref.set({ uid: me(), at: Date.now() });
+  try { await ref.set({ uid: me(), at: Date.now() }); } catch (e) { return false; }
   return true;
 }
 async function ensureOnlineIdentity() {
@@ -54,14 +54,15 @@ function accountDialog(isNew) {
   const m = Z.h(`<div class="modal ${forced ? 'forced' : ''}" id="acct" role="dialog" aria-label="${isNew ? 'Anmelden' : 'Profil bearbeiten'}"><div class="modal-card stack"><div class="login-head">${isNew ? `<span class="logo-mark">&#9822;</span><div><h2>Willkommen bei Zugzwang</h2><p class="note">Erstelle deinen Account, um zu spielen.</p></div>` : `<h2>${PF.email ? 'Profil bearbeiten' : 'E-Mail ergänzen'}</h2>`}${forced ? '' : '<button type="button" class="end-x" data-x="1" aria-label="Schließen">&#10005;</button>'}</div>
     ${!isNew && !PF.email ? '<p class="fb">Für deinen Account ist jetzt eine E-Mail-Adresse Pflicht. Bitte trag sie ein.</p>' : ''}
     <div class="acct-preview" id="ac-prev"></div>
-    <label class="stack"><span class="eyebrow">E-Mail-Adresse *</span><input class="search" id="ac-mail" type="email" maxlength="120" autocomplete="email" inputmode="email" value="${esc(PF.email || '')}" placeholder="name@beispiel.ch" required><small class="note">Pflicht. Nur du siehst sie, sie wird nirgends angezeigt.</small></label>
+    <label class="stack"><span class="eyebrow">E-Mail-Adresse *</span><input class="search" id="ac-mail" type="email" maxlength="120" autocomplete="email" inputmode="email" value="${esc(PF.email || '')}" placeholder="name@beispiel.ch" required ${Z.supaOn && PF.email ? 'readonly' : ''}><small class="note">Pflicht. Nur du siehst sie, sie wird nirgends angezeigt.</small></label>
     <label class="stack"><span class="eyebrow">Benutzername *</span><input class="search" id="ac-name" maxlength="20" autocomplete="off" value="${esc(draft.username)}" placeholder="z. B. springer_profi"><small class="note">3 bis 20 Zeichen: Buchstaben, Zahlen, _ und -</small></label>
     <label class="stack"><span class="eyebrow">Land</span><select id="ac-flag">${COUNTRIES.map(([c, n]) => `<option value="${c}" ${draft.flag === c ? 'selected' : ''}>${flagOf(c)} ${n}</option>`).join('')}</select></label>
     <div class="stack"><span class="eyebrow">Avatar</span><div class="av-pick" id="ac-p">${AV_PIECES.map(p => `<button type="button" data-p="${p}" class="${draft.avatar.p === p ? 'on' : ''}">${Z.pieceHTML(p)}</button>`).join('')}</div><div class="av-pick colors" id="ac-c">${AV_COLORS.map(c => `<button type="button" data-c="${c}" class="${draft.avatar.c === c ? 'on' : ''}" style="background:${c}" aria-label="Farbe ${c}"></button>`).join('')}</div></div>
     <label class="stack"><span class="eyebrow">Status</span><input class="search" id="ac-status" maxlength="80" autocomplete="off" value="${esc(draft.status)}" placeholder="Einen Status hier eingeben"></label>
     <p class="fb bad" id="ac-err" hidden></p>
-    ${forced ? `<button type="button" class="btn primary big wide" id="ac-save">${isNew ? 'Account erstellen und loslegen' : 'Speichern'}</button>` : '<div class="row2"><button type="button" class="btn" data-x="1">Abbrechen</button><button type="button" class="btn primary" id="ac-save">Speichern</button></div>'}</div></div>`);
+    ${forced ? `<button type="button" class="btn primary big wide" id="ac-save">${isNew ? 'Account erstellen und loslegen' : 'Speichern'}</button>` : '<div class="row2"><button type="button" class="btn" data-x="1">Abbrechen</button><button type="button" class="btn primary" id="ac-save">Speichern</button></div>'}${Z.signOut && !isNew ? '<button type="button" class="linkbtn note" id="ac-out">Abmelden</button>' : ''}</div></div>`);
   document.body.appendChild(m);
+  const out = m.querySelector('#ac-out'); if (out) out.onclick = () => { if (confirm('Wirklich abmelden? Deine lokalen Daten auf diesem Gerät werden entfernt.')) Z.signOut(); };
   // prefill the e-mail from the Claude account when the platform shares it
   if (!PF.email && window.claude && window.claude.use) window.claude.use('user').then(u => u && u.email ? u.email() : null).then(em => { const f = $('#ac-mail', m); if (em && f && !f.value) f.value = em; }).catch(() => { });
   const prev = () => { $('#ac-prev', m).innerHTML = `${avatarHTML(draft.avatar, 64, myFrame())}<div><b>${esc($('#ac-name', m).value || 'Benutzername')}</b> ${flagOf($('#ac-flag', m).value)}<div class="note">${esc($('#ac-status', m).value || '')}</div></div>`; };
@@ -268,6 +269,6 @@ Z.view('freunde', { title: 'Freunde', group: 'community', icon: '&#129309;', col
 
 /* ---------- boot hooks ---------- */
 // login is mandatory: ask right after start until a username and e-mail exist
-setTimeout(() => { paintRail(); if (!PF.username) accountDialog(true); else if (!PF.email) accountDialog(false); }, 900);
+setTimeout(() => Promise.resolve(Z.authGate).then(() => { paintRail(); if (!PF.username) accountDialog(true); else if (!PF.email) accountDialog(false); }), 900);
 Z.on('eco', paintRail);
 })(window.Z = window.Z || {});

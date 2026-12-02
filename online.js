@@ -63,8 +63,10 @@ Z.on('gameEnd', syncMe); Z.on('puzzle', syncMe); Z.on('rush', syncMe); Z.on('lea
 
 async function init() {
   try {
-    if (!window.claude || !window.claude.use) throw new Error('no runtime');
-    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    let db, user;
+    if (window.claude && window.claude.use) [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    else if (Z.backend) ({ db, user } = await Z.backend());
+    else throw new Error('no runtime');
     if (!db || !user) throw new Error('no db');
     const uid = await user.id(); if (!uid) throw new Error('no id');
     O.db = db; O.user = user; O.uid = uid;
