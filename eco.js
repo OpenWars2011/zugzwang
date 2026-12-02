@@ -1,11 +1,11 @@
 /* Zugzwang – economy: coins (play money, earned only), gems (earned only, cosmetics only), XP, season pass, shop, quests, voice mascot.
-   Rules: coins can be bet and spent on helpers; gems can ONLY be exchanged for fixed cosmetic items; the two never convert into each other.
-   No real-money purchases exist in this app. */
+   Rules: coins are earned by playing and spent on helpers (no betting anywhere); gems can ONLY be exchanged for fixed cosmetic items; the two never convert into each other.
+   Gems can also be bought (Stripe Checkout); they stay cosmetic-only. */
 (function (Z) {
 'use strict';
 const E = Z.E, $ = Z.$, esc = Z.esc, S = Z.S;
 
-const ECO0 = () => ({ coins: 250, gems: 50, xp: 0, seasonXp: 0, owned: { klassisch: 1, flach: 1, turnier: 1, symbole: 1 }, equip: { knight: null, frame: null, title: null }, pass: { premium: false, claimed: {} }, bets: [], quests: {}, hearts: 5, heartsAt: Date.now(), freezes: 0, achievements: {}, daily: { day: '', xp: 0 }, goal: 50, log: [] });
+const ECO0 = () => ({ coins: 250, gems: 50, xp: 0, seasonXp: 0, owned: { klassisch: 1, flach: 1, turnier: 1, symbole: 1 }, equip: { knight: null, frame: null, title: null }, pass: { premium: false, claimed: {} }, quests: {}, hearts: 5, heartsAt: Date.now(), freezes: 0, achievements: {}, daily: { day: '', xp: 0 }, goal: 50, log: [] });
 S.eco = Object.assign(ECO0(), S.eco || {});
 const EC = S.eco;
 
@@ -165,7 +165,7 @@ Z.view('pass', { title: 'Battle Pass', group: 'andere', icon: '&#11088;', color:
 } });
 Z.view('shop', { title: 'Shop', group: 'andere', icon: '&#128142;', color: '#2f6f9a', desc: 'Skins, Bretter und Rahmen gegen Edelsteine.', render(root) {
   root.appendChild(Z.h(`<div class="view-head"><h1>Shop</h1><div class="wallet-big"><span>&#128142; <b class="num">${EC.gems}</b> Edelsteine</span><span>&#129689; <b class="num">${EC.coins}</b> Münzen</span></div></div>`));
-  root.appendChild(Z.h(`<div class="card note-card"><b>So funktionieren die Währungen</b><ul class="plain"><li>&#128142; <b>Edelsteine</b> verdienst du im Battle Pass, mit Quests, Erfolgen und deinem Tagesziel. Du kannst sie nur gegen die festen kosmetischen Gegenstände hier eintauschen. Wetten oder Einsätze sind damit nicht möglich.</li><li>&#129689; <b>Münzen</b> sind Spielgeld. Du verdienst sie beim Spielen und kannst damit im ZugzwangTV wetten oder Helfer kaufen. Münzen lassen sich nicht in Edelsteine tauschen.</li><li>In der Claude-Version gibt es keine Käufe. In der lokalen Version kannst du Edelstein-Pakete im Stripe-Testmodus ausprobieren, ohne echtes Geld.</li></ul></div>`));
+  root.appendChild(Z.h(`<div class="card note-card"><b>So funktionieren die Währungen</b><ul class="plain"><li>&#128142; <b>Edelsteine</b> verdienst du im Battle Pass, mit Quests, Erfolgen und deinem Tagesziel. Du kannst sie nur gegen die festen kosmetischen Gegenstände hier eintauschen.</li><li>&#129689; <b>Münzen</b> sind Spielgeld. Du verdienst sie beim Spielen und kannst damit Helfer wie Herzen und Streak-Schutz kaufen. Münzen lassen sich nicht in Edelsteine tauschen.</li><li>Edelsteine kannst du auch kaufen. Sie bleiben trotzdem nur für Kosmetik und bringen keinen Spielvorteil. In der Claude-Version gibt es keine Käufe.</li></ul></div>`));
   const buy = Z.h('<div id="buy-gems"></div>'); root.appendChild(buy); renderBuy(buy);
   const grid = Z.h('<div class="shop-grid"></div>');
   const preview = c => c.kind === 'knight' ? `<div class="shop-prev board-bg">${dragonPreview()}</div>` : c.kind === 'pieces' ? `<div class="shop-prev board-bg">${Z.pieceSetPreview ? Z.pieceSetPreview(c.id) : ''}</div>` : c.kind === 'board' ? `<div class="shop-prev"><span class="theme-sw big"><i style="background:${BOARD_PREMIUM[c.id].l}"></i><i style="background:${BOARD_PREMIUM[c.id].d}"></i><i style="background:${BOARD_PREMIUM[c.id].d}"></i><i style="background:${BOARD_PREMIUM[c.id].l}"></i></span></div>` : c.kind === 'frame' ? `<div class="shop-prev"><span class="avatar big frame-${c.id}">&#9817;</span></div>` : `<div class="shop-prev"><span class="title-chip">${esc(c.name.replace('Titel: ', ''))}</span></div>`;
@@ -183,35 +183,67 @@ Z.view('shop', { title: 'Shop', group: 'andere', icon: '&#128142;', color: '#2f6
     if (b.dataset.coin === 'freeze') { if (Z.spendCoins(200)) { EC.freezes++; save(); Z.route(); } else Z.toast('Nicht genug Münzen.'); }
   };
 } });
-/* ---------- Stripe test mode (local server only) ---------- */
+/* ---------- buying gems: Stripe Checkout through Supabase (web) or the local test server ---------- */
 EC.purchases = EC.purchases || {};
-async function shopConfig() {
-  if (window.claude && window.claude.use) return null; // inside Claude: no purchases at all
-  try { const r = await fetch('/api/shop/config', { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch (e) { return null; }
-}
+const viaSupa = () => !!Z.supaOn;
+const API = {
+  async config() {
+    if (window.claude && window.claude.use) return null; // inside Claude: no purchases at all
+    if (viaSupa()) { try { return await Z.supaInvoke('config'); } catch (e) { return { mode: 'off', note: 'Der Shop ist gerade nicht erreichbar.' }; } }
+    try { const r = await fetch('/api/shop/config', { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch (e) { return null; }
+  },
+  async checkout(pack) {
+    if (viaSupa()) return Z.supaInvoke('checkout', { pack, consent: true, waiver: true });
+    const r = await fetch('/api/shop/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pack }) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Unbekannter Fehler'); return j;
+  }
+};
 const money = (cents, cur) => (cents / 100).toLocaleString('de-CH', { style: 'currency', currency: (cur || 'chf').toUpperCase() });
 async function renderBuy(box) {
-  const cfg = await shopConfig(); if (!cfg) return;
-  if (cfg.mode !== 'test') { box.innerHTML = `<div class="card stack buy-off"><b>&#128179; Edelsteine kaufen (Stripe-Testmodus)</b><p class="note">${esc(cfg.note)} Anleitung: LIESMICH.txt im Ordner Zugzwang/dist.</p></div>`; return; }
-  box.innerHTML = `<div class="card stack buy-card"><div class="test-banner">TESTMODUS · Es fließt kein echtes Geld</div><b>&#128179; Edelsteine kaufen</b><p class="note">Bezahlt wird auf der sicheren Stripe-Seite. Im Testmodus funktionieren nur Stripe-Testkarten, zum Beispiel 4242 4242 4242 4242 mit einem beliebigen Ablaufdatum in der Zukunft und beliebiger Prüfziffer.</p><div class="gem-packs">${cfg.packs.map(p => `<button type="button" class="gem-pack" data-pack="${esc(p.id)}"><span class="gp-gem">&#128142;</span><b class="num">${p.gems}</b><small>Edelsteine</small><span class="gp-price">${money(p.amount, cfg.currency)}</span></button>`).join('')}</div><p class="note">Edelsteine kannst du nur gegen Kosmetik tauschen, nie zum Wetten einsetzen.</p></div>`;
-  box.querySelectorAll('[data-pack]').forEach(b => b.onclick = async () => {
-    b.disabled = true; b.classList.add('busy');
-    try {
-      const r = await fetch('/api/shop/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pack: b.dataset.pack }) });
-      const j = await r.json();
-      if (!r.ok || !j.url) throw new Error(j.error || 'Unbekannter Fehler');
-      location.href = j.url;
-    } catch (e) { Z.toast('Kauf konnte nicht gestartet werden: ' + esc(e.message)); b.disabled = false; b.classList.remove('busy'); }
+  const cfg = await API.config(); if (!cfg) return;
+  const live = cfg.mode === 'live';
+  if (cfg.mode === 'off' || (live && !(Z.legalReady && Z.legalReady()))) {
+    box.innerHTML = `<div class="card stack buy-off"><b>&#128179; Edelsteine kaufen</b><p class="note">${esc(live ? 'Käufe sind bald möglich.' : cfg.note || 'Der Shop ist noch nicht eingerichtet.')}${viaSupa() ? '' : ' Anleitung: LIESMICH.txt im Ordner Zugzwang/dist.'}</p></div>`;
+    return;
+  }
+  const lim = cfg.limit ? money(cfg.limit, cfg.currency) : 'CHF 30.00';
+  box.innerHTML = `<div class="card stack buy-card">${live ? '<div class="live-banner">Echte Zahlung · sicher über Stripe</div>' : '<div class="test-banner">TESTMODUS · Es fließt kein echtes Geld</div>'}
+    <b>&#128179; Edelsteine kaufen</b>
+    <p class="note">${live ? 'Bezahlt wird auf der sicheren Stripe-Seite mit Karte, TWINT oder Apple Pay und Google Pay, je nachdem was freigeschaltet ist.' : 'Im Testmodus funktionieren nur Stripe-Testkarten, zum Beispiel 4242 4242 4242 4242 mit beliebigem Ablaufdatum in der Zukunft und beliebiger Prüfziffer.'} Edelsteine kannst du nur gegen Kosmetik tauschen. Höchstens ${lim} in 30 Tagen.</p>
+    <label class="consent"><input type="checkbox" id="buy-c1"><span>Ich akzeptiere die <a href="#agb" data-legal="agb">AGB</a> und die <a href="#datenschutz" data-legal="datenschutz">Datenschutzerklärung</a>. Ich bin volljährig oder meine Eltern sind mit diesem Kauf einverstanden.</span></label>
+    <label class="consent"><input type="checkbox" id="buy-c2"><span>Ich möchte die Edelsteine sofort erhalten und weiß, dass mein <a href="#widerruf" data-legal="widerruf">Widerrufsrecht</a> damit erlischt.</span></label>
+    <div class="gem-packs">${cfg.packs.map(p => `<button type="button" class="gem-pack" data-pack="${esc(p.id)}" disabled><span class="gp-gem">&#128142;</span><b class="num">${p.gems}</b><small>Edelsteine</small><span class="gp-price">${money(p.amount, cfg.currency)}</span></button>`).join('')}</div>
+    <p class="note" style="font-size:12px">Preise inkl. allfälliger MWST. Verkauf durch den Betreiber laut <a href="#impressum" data-legal="impressum">Impressum</a>.</p></div>`;
+  const c1 = box.querySelector('#buy-c1'), c2 = box.querySelector('#buy-c2'), packs = box.querySelectorAll('[data-pack]');
+  const upd = () => packs.forEach(b => { b.disabled = !(c1.checked && c2.checked); });
+  c1.onchange = c2.onchange = upd;
+  packs.forEach(b => b.onclick = async () => {
+    if (!(c1.checked && c2.checked)) return;
+    packs.forEach(x => x.disabled = true); b.classList.add('busy');
+    try { const j = await API.checkout(b.dataset.pack); if (!j || !j.url) throw new Error((j && j.error) || 'Unbekannter Fehler'); location.href = j.url; }
+    catch (e) { Z.toast('Kauf konnte nicht gestartet werden: ' + esc(e.message)); b.classList.remove('busy'); upd(); }
   });
 }
+// credit paid purchases that this device has not seen yet (also restores purchases on a new device)
+async function syncPurchases(quiet) {
+  if (!viaSupa()) return 0;
+  let got = 0, live = false;
+  try {
+    const j = await Z.supaInvoke('sync');
+    for (const p of (j && j.purchases) || []) if (!EC.purchases[p.session_id]) { EC.purchases[p.session_id] = { gems: p.gems, at: Date.now() }; EC.gems += p.gems; got += p.gems; live = live || p.livemode; }
+  } catch (e) { if (!quiet) Z.toast('Käufe konnten nicht abgeglichen werden: ' + esc(e.message)); return 0; }
+  if (got) { save(); setTimeout(() => { Z.toast(`&#128142; <b>+${got} Edelsteine</b> gutgeschrieben${live ? '' : ' (Testmodus)'}.`); confetti(); }, 500); }
+  return got;
+}
 // coming back from Stripe Checkout
-(async function handleReturn() {
+// runs after all scripts are loaded (supa.js comes later than this file)
+document.addEventListener('DOMContentLoaded', async function handleReturn() {
   const q = new URLSearchParams(location.search);
   const id = q.get('kauf'), cancelled = q.get('abbruch');
-  if (!id && !cancelled) return;
-  history.replaceState(null, '', location.pathname + location.hash);
+  if (id || cancelled) history.replaceState(null, '', location.pathname + location.hash);
   if (cancelled) { setTimeout(() => Z.toast('Kauf abgebrochen. Es wurde nichts belastet.'), 500); return; }
-  if (EC.purchases[id]) return;
+  if (viaSupa()) { if (window.claude && window.claude.use) return; await Z.authGate; const got = await syncPurchases(!id); if (id && !got && !EC.purchases[id]) setTimeout(() => Z.toast('Die Zahlung wird noch bestätigt. Die Edelsteine erscheinen, sobald sie eingegangen ist.'), 600); return; }
+  if (!id || EC.purchases[id]) return;
   try {
     const r = await fetch('/api/shop/verify?session_id=' + encodeURIComponent(id), { cache: 'no-store' });
     const j = await r.json();
@@ -220,7 +252,7 @@ async function renderBuy(box) {
       setTimeout(() => { Z.toast(`&#128142; <b>+${j.gems} Edelsteine</b> gutgeschrieben (Testmodus).`); confetti(); }, 500);
     } else setTimeout(() => Z.toast(esc(j.error || 'Der Kauf konnte nicht bestätigt werden.')), 500);
   } catch (e) { setTimeout(() => Z.toast('Der Kauf konnte nicht geprüft werden. Läuft der lokale Server?'), 500); }
-})();
+});
 function dragonPreview() { return `<svg class="pcs" viewBox="0 0 45 45"><use href="#zz-dragon-w"/></svg><svg class="pcs" viewBox="0 0 45 45"><use href="#zz-dragon-b"/></svg>`; }
 
 /* streak freeze: protect yesterday automatically when the streak would break */

@@ -109,6 +109,14 @@ const USER = {
   }
 };
 Z.backend = async () => { await Z.authGate; if (!session) throw new Error('not signed in'); return { db: DB, user: USER }; };
+/* call the "shop" Edge Function (payments, account deletion) */
+Z.supaInvoke = async (action, body = {}) => {
+  await Z.authGate; await client();
+  const { data, error } = await sb.functions.invoke('shop', { body: Object.assign({ action }, body) });
+  if (error) { let msg = error.message; try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (e) { } throw new Error(msg); }
+  return data;
+};
+Z.deleteAccount = async () => { await Z.supaInvoke('delete-account'); await Z.signOut(); };
 Z.signOut = async () => { await client(); await sb.auth.signOut(); localStorage.removeItem('zugzwang.v2'); location.href = location.pathname; };
 
 /* ---------- mandatory login: e-mail + password, confirmed through Supabase's e-mail ---------- */
@@ -122,6 +130,7 @@ function authDialog(done, info) {
     <p class="fb bad" id="au-err" hidden></p><p class="fb ok" id="au-ok" hidden></p>
     <button type="submit" class="btn primary big wide" id="au-go">Anmelden</button>
     <button type="button" class="linkbtn note" id="au-forgot">Passwort vergessen?</button>
+    <p class="note legal-hint">Mit der Anmeldung akzeptierst du die <a href="#agb" data-legal="agb">AGB</a> und die <a href="#datenschutz" data-legal="datenschutz">Datenschutzerklärung</a>. Unter 16 Jahren nur mit Einverständnis deiner Eltern.</p>
   </form></div>`);
   document.body.appendChild(m);
   const $ = s => m.querySelector(s), err = $('#au-err'), ok = $('#au-ok');

@@ -60,8 +60,13 @@ function accountDialog(isNew) {
     <div class="stack"><span class="eyebrow">Avatar</span><div class="av-pick" id="ac-p">${AV_PIECES.map(p => `<button type="button" data-p="${p}" class="${draft.avatar.p === p ? 'on' : ''}">${Z.pieceHTML(p)}</button>`).join('')}</div><div class="av-pick colors" id="ac-c">${AV_COLORS.map(c => `<button type="button" data-c="${c}" class="${draft.avatar.c === c ? 'on' : ''}" style="background:${c}" aria-label="Farbe ${c}"></button>`).join('')}</div></div>
     <label class="stack"><span class="eyebrow">Status</span><input class="search" id="ac-status" maxlength="80" autocomplete="off" value="${esc(draft.status)}" placeholder="Einen Status hier eingeben"></label>
     <p class="fb bad" id="ac-err" hidden></p>
-    ${forced ? `<button type="button" class="btn primary big wide" id="ac-save">${isNew ? 'Account erstellen und loslegen' : 'Speichern'}</button>` : '<div class="row2"><button type="button" class="btn" data-x="1">Abbrechen</button><button type="button" class="btn primary" id="ac-save">Speichern</button></div>'}${Z.signOut && !isNew ? '<button type="button" class="linkbtn note" id="ac-out">Abmelden</button>' : ''}</div></div>`);
+    ${forced ? `<button type="button" class="btn primary big wide" id="ac-save">${isNew ? 'Account erstellen und loslegen' : 'Speichern'}</button>` : '<div class="row2"><button type="button" class="btn" data-x="1">Abbrechen</button><button type="button" class="btn primary" id="ac-save">Speichern</button></div>'}${Z.signOut && !isNew ? '<div class="spread"><button type="button" class="linkbtn note" id="ac-out">Abmelden</button><button type="button" class="linkbtn note bad-link" id="ac-del">Konto löschen</button></div>' : ''}</div></div>`);
   document.body.appendChild(m);
+  const del = m.querySelector('#ac-del'); if (del) del.onclick = async () => {
+    const ok = prompt('Dein Konto, dein Profil und deine Online-Daten werden endgültig gelöscht. Das kann nicht rückgängig gemacht werden. Kaufbelege bleiben aus gesetzlichen Gründen anonym erhalten.\n\nTippe LÖSCHEN, um zu bestätigen:');
+    if (ok !== 'LÖSCHEN') return;
+    del.disabled = true; try { await Z.deleteAccount(); } catch (e) { Z.toast('Löschen fehlgeschlagen: ' + esc(e.message)); del.disabled = false; }
+  };
   const out = m.querySelector('#ac-out'); if (out) out.onclick = () => { if (confirm('Wirklich abmelden? Deine lokalen Daten auf diesem Gerät werden entfernt.')) Z.signOut(); };
   // prefill the e-mail from the Claude account when the platform shares it
   if (!PF.email && window.claude && window.claude.use) window.claude.use('user').then(u => u && u.email ? u.email() : null).then(em => { const f = $('#ac-mail', m); if (em && f && !f.value) f.value = em; }).catch(() => { });

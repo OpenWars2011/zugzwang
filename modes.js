@@ -1,4 +1,4 @@
-/* Zugzwang – fun modes: new variants, battle royale, chess-in-chat, guilds & city wars, season finale, play-money bets */
+/* Zugzwang – fun modes: new variants, battle royale, chess-in-chat, guilds & city wars, season finale, spectator reactions */
 (function (Z) {
 'use strict';
 const E = Z.E, $ = Z.$, esc = Z.esc, S = Z.S, EC = S.eco;
@@ -172,65 +172,27 @@ Z.view('gilden', { title: 'Gilden & Städte-Krieg', group: 'community', icon: '&
   else { render(self); box.appendChild(Z.h('<p class="note">In der lokalen Version siehst du nur deine eigenen Punkte. Mit dem Claude-Link treten alle Spielerinnen und Spieler gegeneinander an.</p>')); }
 } });
 
-/* ---------- play-money bets & spectator reactions (ZugzwangTV) ---------- */
-EC.bets = EC.bets || [];
-const odds = p => Math.max(1.05, Math.round(0.95 / Math.max(0.03, p) * 100) / 100);
-const betFor = id => EC.bets.find(b => b.id === id && !b.settled);
-function place(id, pick, amount, o, label) {
-  if (betFor(id)) return Z.toast('Auf diese Partie hast du schon gewettet.');
-  if (!Z.spendCoins(amount)) return Z.toast('Nicht genug Münzen. Münzen verdienst du beim Spielen.');
-  EC.bets.push({ id, pick, amount, odds: o, label, at: Date.now() }); if (EC.bets.length > 100) EC.bets.shift(); Z.save(); Z.emit('eco');
-  Z.toast(`&#127922; Wette: ${amount} Münzen auf <b>${esc({ w: 'Weiß', d: 'Remis', b: 'Schwarz' }[pick])}</b> (Quote ${o})`);
-}
-function settle(id, result) {
-  const b = betFor(id); if (!b) return;
-  const win = (result === '1-0' && b.pick === 'w') || (result === '0-1' && b.pick === 'b') || ((result === '½-½' || result === '1/2-1/2') && b.pick === 'd');
-  b.settled = true; b.won = win;
-  if (win) { const pay = Math.round(b.amount * b.odds); EC.coins += pay; Z.toast(`&#129689; <b>Wette gewonnen!</b> +${pay} Münzen (${esc(b.label)})`); Z.confetti && Z.confetti(); } else Z.toast(`Wette verloren (${esc(b.label)}).`);
-  Z.save(); Z.emit('eco');
-}
-function betPanel(id, pW, pD, label, closed) {
-  const b = betFor(id);
-  if (b) return `<div class="bet card-in"><b>&#127922; Deine Wette</b><span>${b.amount} &#129689; auf ${({ w: 'Weiß', d: 'Remis', b: 'Schwarz' })[b.pick]} · Quote ${b.odds}</span></div>`;
-  if (closed) return '<div class="bet card-in note">Wetten für diese Partie geschlossen.</div>';
-  const pB = Math.max(0.03, 1 - pW - pD);
-  return `<div class="bet card-in"><div class="spread"><b>&#127922; Wette mit Spielgeld</b><span class="note">&#129689; ${EC.coins}</span></div><div class="bet-amt">${[10, 50, 100].map(n => `<button type="button" class="chip-btn ${n === (Z._betAmt || 10) ? 'on' : ''}" data-amt="${n}">${n}</button>`).join('')}</div><div class="bet-opts"><button type="button" class="btn" data-bet="w" data-o="${odds(pW)}" data-id="${esc(id)}" data-l="${esc(label)}">Weiß<small>${odds(pW)}</small></button><button type="button" class="btn" data-bet="d" data-o="${odds(pD)}" data-id="${esc(id)}" data-l="${esc(label)}">Remis<small>${odds(pD)}</small></button><button type="button" class="btn" data-bet="b" data-o="${odds(pB)}" data-id="${esc(id)}" data-l="${esc(label)}">Schwarz<small>${odds(pB)}</small></button></div><small class="note">Nur Münzen (Spielgeld). Edelsteine kann man nicht setzen.</small></div>`;
-}
+/* ---------- spectator fun on ZugzwangTV: next-move tips (no stake) and reactions. Betting was removed on purpose. ---------- */
+delete EC.bets;
 const REACTIONS = ['&#128293;', '&#128561;', '&#128079;', '&#129321;', '&#128514;', '&#9822;'];
 const reactBar = () => `<div class="react-bar">${REACTIONS.map(r => `<button type="button" class="react" data-react="${r}">${r}</button>`).join('')}</div>`;
 function floatReaction(sym, host) { const h = host || document.querySelector('.boardcol'); if (!h) return; const s = document.createElement('span'); s.className = 'react-float'; s.innerHTML = sym; s.style.left = (20 + Math.random() * 60) + '%'; h.appendChild(s); setTimeout(() => s.remove(), 2200); }
 document.addEventListener('click', e => {
-  const a = e.target.closest('[data-amt]'); if (a) { Z._betAmt = +a.dataset.amt; a.parentElement.querySelectorAll('[data-amt]').forEach(x => x.classList.toggle('on', x === a)); return; }
-  const b = e.target.closest('[data-bet]'); if (b) { place(b.dataset.id, b.dataset.bet, Z._betAmt || 10, +b.dataset.o, b.dataset.l); const card = b.closest('.bet'); if (card) card.outerHTML = betPanel(b.dataset.id); return; }
-  const r = e.target.closest('[data-react]'); if (r) { floatReaction(r.dataset.react, r.closest('.play') && r.closest('.play').querySelector('.boardcol')); for (let i = 0; i < 2; i++) setTimeout(() => floatReaction(r.dataset.react, r.closest('.play') && r.closest('.play').querySelector('.boardcol')), 200 + i * 250); }
+  const r = e.target.closest('[data-react]'); if (r) { const host = r.closest('.play') && r.closest('.play').querySelector('.boardcol'); floatReaction(r.dataset.react, host); for (let i = 0; i < 2; i++) setTimeout(() => floatReaction(r.dataset.react, host), 200 + i * 250); }
   const t = e.target.closest('[data-tip]'); if (t) { Z._tvTip = t.dataset.tip; t.parentElement.querySelectorAll('[data-tip]').forEach(x => x.classList.toggle('on', x === t)); }
 });
-// bot championship hooks (play.js calls these)
 Z.tvExtras = g => {
   if (!g) return '';
-  const p = E.parseFEN(g.fens[g.fens.length - 1]);
-  const e = Z.expected(g.w.elo, g.b.elo), pD = 0.18;
   let tip = '';
   if (!g.over) {
+    const p = E.parseFEN(g.fens[g.fens.length - 1]);
     if (!g._cands || g._candsAt !== g.moves.length) { const ms = E.legalMoves(p).sort(() => Math.random() - .5).slice(0, 4); g._cands = ms.map(m => ({ u: E.uci(m), s: E.san(p, m) })); g._candsAt = g.moves.length; Z._tvTip = null; }
-    tip = `<div class="bet card-in"><b>&#127919; Nächster Zug?</b><div class="bet-amt">${g._cands.map(c => `<button type="button" class="chip-btn ${Z._tvTip === c.u ? 'on' : ''}" data-tip="${c.u}">${Z.fig(c.s)}</button>`).join('')}</div><small class="note">Richtig getippt: +15 Münzen</small></div>`;
+    tip = `<div class="bet card-in"><b>&#127919; Nächster Zug?</b><div class="bet-amt">${g._cands.map(c => `<button type="button" class="chip-btn ${Z._tvTip === c.u ? 'on' : ''}" data-tip="${c.u}">${Z.fig(c.s)}</button>`).join('')}</div><small class="note">Richtig getippt: +15 Münzen. Ohne Einsatz, du kannst nichts verlieren.</small></div>`;
   }
-  return betPanel('tv-' + g.id, e * (1 - pD), pD, `${g.w.name} – ${g.b.name}`, g.moves.length > 8 || g.over) + tip + reactBar();
+  return tip + reactBar();
 };
 Z.tvMove = (g, u) => { if (Z._tvTip && g._candsAt === g.moves.length - 1) { if (Z._tvTip === u) { EC.coins += 15; Z.save(); Z.emit('eco'); Z.toast('&#127919; Richtig getippt! +15 Münzen'); } Z._tvTip = null; } };
-Z.tvEnd = g => settle('tv-' + g.id, g.over);
-// live tournament games (tv.js calls these)
-Z.liveBetPanel = (gg, ev) => {
-  const id = 'live-' + gg.gid;
-  if (gg.result !== '*') return betFor(id) ? '' : '';
-  const cp = ev == null ? 0 : ev, pw = E.winPct(cp) / 100, pD = 0.35;
-  return betPanel(id, pw * (1 - pD), pD, `${gg.tags.White} – ${gg.tags.Black}`, false) + reactBar();
-};
-Z.settleLive = games => { for (const g of games) if (g.result !== '*') settle('live-' + g.gid, g.result); };
-Z.view('wetten', { title: 'Meine Wetten', group: 'zusehen', icon: '&#127922;', color: '#7a5a1f', desc: 'Spielgeld-Wetten auf TV- und Live-Partien.', render(root) {
-  const list = EC.bets.slice().reverse();
-  const won = list.filter(b => b.won).reduce((a, b) => a + Math.round(b.amount * b.odds), 0), staked = list.reduce((a, b) => a + b.amount, 0);
-  root.appendChild(Z.h(`<div class="view-head"><h1>Meine Wetten</h1><span class="note">Nur Spielgeld · Einsatz gesamt ${staked} &#129689; · ausgezahlt ${won} &#129689;</span></div>`));
-  root.appendChild(Z.h(`<div class="card flush">${list.length ? `<div class="table-wrap"><table><thead><tr><th>Partie</th><th>Tipp</th><th>Einsatz</th><th>Quote</th><th>Status</th></tr></thead><tbody>${list.map(b => `<tr><td>${esc(b.label)}</td><td>${({ w: 'Weiß', d: 'Remis', b: 'Schwarz' })[b.pick]}</td><td class="num">${b.amount}</td><td class="num">${b.odds}</td><td>${!b.settled ? '<span class="chip d">offen</span>' : b.won ? `<span class="chip w">+${Math.round(b.amount * b.odds)}</span>` : '<span class="chip l">verloren</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty"><b>Noch keine Wetten</b>Wette im ZugzwangTV mit Münzen auf die Bot-Meisterschaft oder Live-Turniere.</div>'}</div>`));
-} });
+Z.tvEnd = () => { };
+Z.liveBetPanel = gg => gg.result !== '*' ? '' : reactBar();
+Z.settleLive = () => { };
 })(window.Z = window.Z || {});

@@ -667,6 +667,15 @@ tr.me td { background: var(--brass-soft); }
 .cc-log { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
 .cc-log .cm { white-space: pre-wrap; max-width: 92%; }
 
+/* legal */
+.legal h2 { font-size: 17px; margin: 18px 0 6px; } .legal p, .legal li { line-height: 1.55; color: var(--fg); } .legal ul { padding-left: 20px; } .legal a { color: var(--brass); }
+.legal-tabs { margin-bottom: 12px; } .legal-tabs a { text-decoration: none; }
+.legal-foot { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; padding: 28px 0 12px; font-size: 13px; } .legal-foot a { color: var(--muted); text-decoration: none; } .legal-foot a:hover { color: var(--fg); }
+.legal-hint { font-size: 12px; text-align: center; } .legal-hint a { color: var(--brass); }
+.bad-link { color: #e06c5a; }
+.consent { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; font-size: 13.5px; line-height: 1.45; } .consent input { margin-top: 3px; width: 18px; height: 18px; } .consent a { color: var(--brass); }
+.live-banner { background: #2f5d2a; color: #e8f5e0; font-weight: 800; font-size: 12px; letter-spacing: .04em; padding: 6px 10px; border-radius: 6px; text-align: center; }
+
 /* rating cards */
 .rcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 .rcard { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto; column-gap: 10px; align-items: center; padding: 12px 14px; border-radius: 10px; background: var(--panel-2); color: var(--fg); text-decoration: none; border: 1px solid transparent; }
@@ -760,6 +769,8 @@ tr.me td { background: var(--brass-soft); }
 <script src="feed.js"></script>
 <script src="modes.js"></script>
 <script src="tv.js"></script>
+<script src="legal-config.js"></script>
+<script src="legal.js"></script>
 <script src="supa-config.js"></script>
 <script src="supa.js"></script>
 <script src="online.js"></script>

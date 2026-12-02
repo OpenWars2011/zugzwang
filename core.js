@@ -291,7 +291,7 @@ Z.GROUPS = [
   { id: 'taktik', label: 'Taktik', icon: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>', items: ['feed', 'aufgaben', 'tagesaufgabe', 'rush', 'duell', 'training', 'solo'] },
   { id: 'lernen', label: 'Lernen', icon: '<path d="M2 8l10-5 10 5-10 5z"/><path d="M6 10v5c3 2 9 2 12 0v-5"/>', items: ['pfad', 'lektionen', 'artikel', 'begriffe', 'regeln'] },
   { id: 'trainieren', label: 'Trainieren', icon: '<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>', items: ['analyse', 'review', 'eroeffnungen', 'endspiele', 'vision', 'explorer', 'klassenzimmer', 'einblicke'] },
-  { id: 'zusehen', label: 'Zusehen', icon: '<circle cx="7" cy="14" r="4"/><circle cx="17" cy="14" r="4"/><path d="M10 13h4M3 13l2-7h4M21 13l-2-7h-4"/>', items: ['wm', 'tv', 'streamer', 'wetten', 'live', 'events'] },
+  { id: 'zusehen', label: 'Zusehen', icon: '<circle cx="7" cy="14" r="4"/><circle cx="17" cy="14" r="4"/><path d="M10 13h4M3 13l2-7h4M21 13l-2-7h-4"/>', items: ['wm', 'tv', 'streamer', 'live', 'events'] },
   { id: 'community', label: 'Community', icon: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 6 2 6 5"/>', items: ['profil', 'gilden', 'mitglieder', 'freunde', 'clubs', 'foren', 'blogs', 'bestenliste', 'liga'] },
   { id: 'andere', label: 'Andere', icon: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>', items: ['pass', 'shop', 'sammlungen', 'datenbank', 'eroeffnungen', 'begriffe', 'regeln', 'explorer', 'beratung', 'solo', 'tv', 'vision', 'tools', 'einstellungen'] }
 ];

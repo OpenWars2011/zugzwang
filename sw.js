@@ -1,6 +1,6 @@
 // Zugzwang offline cache (local version only)
-const CACHE = 'zugzwang-v5';
-const CORE = ['./', './index.html', './engine.js', './data.js', './openings.js', './core.js', './play.js', './tactics.js', './learn.js', './pieces.js', './stockfish.js', './review.js', './ai.js', './ratings.js', './extra.js', './feel.js', './eco.js', './duo.js', './feed.js', './modes.js', './tv.js', './supa-config.js', './supa.js', './online.js', './profile.js', './main.js', './manifest.webmanifest', './icon.svg'];
+const CACHE = 'zugzwang-v6';
+const CORE = ['./', './index.html', './engine.js', './data.js', './openings.js', './core.js', './play.js', './tactics.js', './learn.js', './pieces.js', './stockfish.js', './review.js', './ai.js', './ratings.js', './extra.js', './feel.js', './eco.js', './duo.js', './feed.js', './modes.js', './tv.js', './legal-config.js', './legal.js', './supa-config.js', './supa.js', './online.js', './profile.js', './main.js', './manifest.webmanifest', './icon.svg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
