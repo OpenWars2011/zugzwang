@@ -16,7 +16,7 @@ const loadLib = () => window.supabase ? Promise.resolve() : new Promise((ok, no)
 const client = async () => {
   if (sb) return sb;
   await loadLib();
-  sb = window.supabase.createClient(CFG.url, CFG.anonKey, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'zugzwang.auth' } });
+  sb = window.supabase.createClient(CFG.url, CFG.anonKey, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'tessera.auth' } });
   return sb;
 };
 
@@ -123,7 +123,7 @@ Z.signOut = async () => { await client(); await sb.auth.signOut(); localStorage.
 function authDialog(done, info) {
   let mode = 'login';
   const m = Z.h(`<div class="modal forced" id="auth" role="dialog" aria-label="Anmelden"><form class="modal-card stack" novalidate>
-    <div class="login-head"><span class="logo-mark">&#9822;</span><div><h2 id="au-title">Anmelden</h2><p class="note" id="au-sub">Melde dich mit deiner E-Mail an, um zu spielen.</p></div></div>
+    <div class="login-head"><span class="logo-mark">&#9822;</span><div><h2 id="au-title">Anmelden</h2><p class="note" id="au-sub">Melde dich mit deiner Tessera ID an, um zu spielen. Sie gilt für alle Tessera-Apps.</p></div></div>
     <div class="seg" role="tablist"><button type="button" class="on" data-mode="login">Anmelden</button><button type="button" data-mode="signup">Registrieren</button></div>
     <label class="stack"><span class="eyebrow">E-Mail-Adresse</span><input class="search" id="au-mail" type="email" autocomplete="email" inputmode="email" required placeholder="name@beispiel.ch"></label>
     <label class="stack" id="au-pwrow"><span class="eyebrow">Passwort</span><input class="search" id="au-pw" type="password" autocomplete="current-password" minlength="8" required placeholder="mindestens 8 Zeichen"></label>
